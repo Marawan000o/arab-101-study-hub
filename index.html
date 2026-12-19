@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Cairo:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <title>ARAB 101 Study Hub — by Marawan Badawey</title>
 <meta name="author" content="Marawan Badawey">
 <meta name="description" content="ARAB 101 Study Hub by Marawan Badawey — شرح مبسط وشامل + بنك أسئلة عربي 101 لكل المحاضرات بنظام النجوم.">
@@ -667,7 +667,8 @@ html,body{max-width:100%;overflow-x:clip}
 
 /* ---- Typography, Tashkeel & Visual Clarity Polish (Desktop + Tablet + Mobile) ---- */
 body{
-  font-family:"IBM Plex Sans Arabic","Cairo","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  font-family:"Cairo","Tajawal","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  font-weight:600;
   font-size:17px;
   line-height:1.95;
   -webkit-font-smoothing:antialiased;
@@ -676,7 +677,7 @@ body{
   font-feature-settings:"kern" 1,"liga" 1,"mark" 1,"mkmk" 1;
 }
 h1,h2,h3,.sitetitle,.hub-title,.sechead .st,.hwcard .hwname,.mode-title,.tcard h3,.gate-title{
-  font-family:"Cairo","IBM Plex Sans Arabic",sans-serif;
+  font-family:"Cairo","Tajawal",sans-serif;
   letter-spacing:0;
 }
 /* Tier 1: Major Headings — Commanding, Clean, Zero Cramping */
@@ -688,7 +689,7 @@ h1.sitetitle{font-size:clamp(26px,3.8vw,35px);font-weight:800;line-height:1.48;m
 .mode-title{font-size:23px;font-weight:800;line-height:1.45}
 
 /* Tier 2: High-Priority Exam Content (Questions, Rules, Traps, Feedback) */
-.q{font-size:20.5px;font-weight:700;line-height:1.92;margin-bottom:18px;color:#0b1930}
+.q{font-size:20.5px;font-weight:800;line-height:1.88;margin-bottom:18px;color:#0b1930}
 .num{font-size:14px;padding:3px 11px;vertical-align:middle}
 .formula-ar{font-size:18px;font-weight:700;line-height:1.95;padding:15px 18px;color:#78350f}
 .trap-box{font-size:16.5px;line-height:1.95;padding:15px 18px}
@@ -697,33 +698,33 @@ h1.sitetitle{font-size:clamp(26px,3.8vw,35px);font-weight:800;line-height:1.48;m
 .fb{font-size:17px;font-weight:700;line-height:1.8;padding:13px 16px}
 
 /* Tier 3: Main Reading Body, Options, Explanations — Airy Tashkeel Breathing Room */
-.exp-body{font-size:17px;font-weight:400;line-height:2.08;color:#1e293b}
+.exp-body{font-size:17px;font-weight:600;line-height:2.05;color:#0f172a}
 .exp-body p{margin:0 0 13px}
-.exp-body b,.exp-body strong{font-weight:700;color:#0f2a5c;background:rgba(37,99,235,.065);padding:1px 5px;border-radius:5px}
+.exp-body b,.exp-body strong{font-weight:800;color:#0f2a5c;background:rgba(37,99,235,.08);padding:1px 6px;border-radius:6px}
 .exp-body ul,.exp-body ol{padding-right:22px;margin:8px 0 14px}
 .exp-body li{margin:6px 0;line-height:2.0}
-label.opt{font-size:17px;font-weight:500;line-height:1.9;padding:14px 16px;color:#0f172a}
-label.opt.correct{font-weight:700}
-.box{font-size:16px;font-weight:400;line-height:1.98;padding:15px 18px;color:#1e293b}
-.box .head{font-size:16.5px;font-weight:700;margin-bottom:7px}
+label.opt{font-size:17px;font-weight:600;line-height:1.88;padding:14px 16px;color:#0f172a}
+label.opt.correct{font-weight:800}
+.box{font-size:16px;font-weight:600;line-height:1.95;padding:15px 18px;color:#0f172a}
+.box .head{font-size:16.8px;font-weight:800;margin-bottom:7px}
 .box b,.box strong{font-weight:700;color:#0f2a5c}
 .mini-tbl{font-size:15.5px;line-height:1.92}
 .mini-tbl th{font-size:15px;font-weight:700;padding:12px 14px;line-height:1.6}
 .mini-tbl td{padding:12px 14px;line-height:1.92}
 .ex-item{padding:14px 16px;gap:13px}
-.ex-text{font-size:16.5px;font-weight:600;line-height:1.9;color:#0f172a}
-.ex-note{font-size:14.5px;font-weight:500;line-height:1.8;color:#475569;margin-top:4px}
+.ex-text{font-size:16.5px;font-weight:700;line-height:1.88;color:#0f172a}
+.ex-note{font-size:14.5px;font-weight:600;line-height:1.78;color:#334155;margin-top:4px}
 
 /* Tier 4: Supporting Metadata & Badges — Smaller Than Headings Yet Crisp & Highlighted */
 .intro{font-size:16.8px;line-height:1.92;color:#334155}
 .sechead .sl{font-size:15px;font-weight:500;line-height:1.7;color:#475569}
-.hwcard .hwlec{font-size:14.5px;font-weight:500;line-height:1.75;color:#475569}
+.hwcard .hwlec{font-size:14.5px;font-weight:600;line-height:1.75;color:#334155}
 .hwcard .hwfoot{font-size:13.8px;font-weight:600;color:#334155}
 .sbadge{font-size:13px;font-weight:700;padding:4px 12px;line-height:1.45}
 .topic,.catbadge{font-size:13px;font-weight:700;padding:4px 12px;line-height:1.45}
 .hint{font-size:15.5px;line-height:1.9}
 .hub-note{font-size:15.5px;line-height:1.92;padding:14px 17px}
-.mode-desc{font-size:15.5px;font-weight:500;line-height:1.88;color:#334155}
+.mode-desc{font-size:15.5px;font-weight:600;line-height:1.85;color:#334155}
 .fchip{font-size:13.8px;font-weight:600;line-height:1.45}
 
 /* Mobile & Tablet Clarity Floor — Never Tiny, Never Cramped */
