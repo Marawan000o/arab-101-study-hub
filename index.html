@@ -757,6 +757,41 @@ label.opt.correct{font-weight:800}
 .flabel,.panel-sec-title{color:#334155}
 .hub-note,.goal-box,.trap-box,.exp-body,.box{text-align:right}
 
+
+/* ---- Direct PDF Export Toast & Off-Screen Stage ---- */
+#pdf-toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(16px);
+  z-index:2000;background:#0f172a;color:#fff;padding:12px 18px;border-radius:14px;
+  font-family:'Cairo',system-ui,sans-serif;font-size:15px;font-weight:700;
+  box-shadow:0 12px 30px rgba(15,23,42,.32);display:flex;align-items:center;gap:10px;
+  opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;
+  max-width:92vw;text-align:center;line-height:1.5;
+}
+#pdf-toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+#pdf-toast.ok{background:#065f46}
+#pdf-toast.err{background:#991b1b}
+#pdf-toast .pdf-spin{
+  width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.32);
+  border-top-color:#fff;animation:gatespin .75s linear infinite;flex:0 0 auto;
+}
+#pdf-stage{
+  position:fixed;left:-99999px;top:0;width:920px;background:#fff;color:#0f172a;
+  direction:rtl;text-align:right;font-family:'Cairo',system-ui,sans-serif;
+  padding:8px 12px;box-sizing:border-box;z-index:-1;
+}
+#pdf-stage .card,#pdf-stage .tcard{
+  box-shadow:none!important;border:1.5px solid #cbd5e1!important;margin:0 0 12px!important;
+  padding:14px 16px!important;background:#fff!important;
+}
+#pdf-stage .more{display:block!important}
+#pdf-stage .morebtn,#pdf-stage .hintbtn,#pdf-stage .flagbtn,#pdf-stage .done-btn,
+#pdf-stage .topic-quiz-jump,#pdf-stage .fb-jump-row,#pdf-stage #done .row{display:none!important}
+#pdf-stage #printhead-clone{
+  display:block;border-bottom:2.5px solid #2563eb;padding-bottom:8px;margin-bottom:12px;
+}
+#pdf-stage #printhead-clone .ptitle{font-size:20px;font-weight:800;color:#0f2a5c;margin:0 0 4px}
+#pdf-stage #printhead-clone .psub{font-size:13.5px;font-weight:600;color:#334155;margin:0}
+
 /* ---- Print / PDF Export (crisp vector PDF) ---- */
 @page{size:A4;margin:11mm 11mm 13mm;@bottom-center{content:"ARAB 101 Study Hub — by Marawan Badawey · " counter(page) " / " counter(pages);font-size:9pt;color:#64748b}}
 @media print{
@@ -1727,6 +1762,233 @@ function render() {
   else if (state.view === 'quiz') renderQuiz();
 }
 
+
+/* ---- Direct Cross-Device PDF Export (Desktop, Tablet, Mobile & In-App Browsers) ---- */
+let pdfExportBusy = false;
+let pdfToastTimer = null;
+
+function showPdfToast(msg, mode, autoHideMs) {
+  const t = $('pdf-toast');
+  if (!t) return;
+  if (pdfToastTimer) { clearTimeout(pdfToastTimer); pdfToastTimer = null; }
+  t.className = 'show' + (mode ? ' ' + mode : '');
+  t.innerHTML = (mode === 'loading' ? '<span class="pdf-spin" aria-hidden="true"></span>' : '') + '<span>' + esc(msg) + '</span>';
+  if (autoHideMs) {
+    pdfToastTimer = setTimeout(() => { t.classList.remove('show'); }, autoHideMs);
+  }
+}
+
+function loadExternalScript(urls) {
+  return new Promise((resolve, reject) => {
+    let idx = 0;
+    function next() {
+      if (idx >= urls.length) { reject(new Error('Script load failed')); return; }
+      const s = document.createElement('script');
+      s.src = urls[idx++];
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { s.remove(); next(); };
+      document.head.appendChild(s);
+    }
+    next();
+  });
+}
+
+async function ensurePdfLibs() {
+  if (!window.html2canvas) {
+    await loadExternalScript([
+      'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'
+    ]);
+  }
+  if (!(window.jspdf && window.jspdf.jsPDF)) {
+    await loadExternalScript([
+      'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+    ]);
+  }
+}
+
+function buildPdfFilename() {
+  const parts = ['ARAB101'];
+  if (state.view === 'explain') {
+    parts.push('شرح', 'محاضرة-' + state.lecId);
+    if (state.explainStarFilter === 3) parts.push('الأهم-فقط');
+  } else if (state.view === 'quiz') {
+    if (state.wrongOnly) parts.push('غلطاتي');
+    else if (state.flaggedOnly) parts.push('المعلمة');
+    else if (state.unansweredOnly) parts.push('غير-المحلولة');
+    else parts.push(state.lecId === 'all' ? 'المراجعة-الشاملة' : ('اسئلة-محاضرة-' + state.lecId));
+    if (state.quizStarOnly) parts.push('النجوم');
+  } else {
+    parts.push('مراجعة');
+  }
+  return parts.join('-') + '.pdf';
+}
+
+async function exportCurrentViewPDF() {
+  if (pdfExportBusy) return;
+  closeMobilePanel();
+
+  const app = $('app');
+  if (!app) return;
+  const items = Array.from(app.querySelectorAll('.tcard, .card'));
+  if (!items.length) {
+    showPdfToast('مفيش محتوى ظاهر حالياً لتصديره PDF — جرّب تلغي الفلتر أو افتح محاضرة.', 'err', 3500);
+    return;
+  }
+
+  pdfExportBusy = true;
+  const pdfBtns = Array.from(document.querySelectorAll('[data-action="pdf"]'));
+  const oldTexts = pdfBtns.map(b => b.textContent);
+  pdfBtns.forEach(b => { b.disabled = true; b.textContent = '⏳ جاري تجهيز PDF...'; });
+  showPdfToast('جاري تجهيز ملف الـ PDF...', 'loading', 0);
+
+  let stage = null;
+  try {
+    await ensurePdfLibs();
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) {}
+    }
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const marginX = 10;
+    const marginTop = 10;
+    const marginBottom = 14;
+    const contentW = pageW - marginX * 2;
+    const maxY = pageH - marginBottom;
+    let curY = marginTop;
+
+    stage = document.createElement('div');
+    stage.id = 'pdf-stage';
+    document.body.appendChild(stage);
+
+    const isSmallDevice = window.innerWidth <= 900 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const scale = isSmallDevice ? 1.5 : 1.8;
+
+    async function renderBlockToCanvas(node) {
+      stage.innerHTML = '';
+      stage.appendChild(node);
+      return await window.html2canvas(stage, {
+        scale,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        windowWidth: 920
+      });
+    }
+
+    function addCanvasToPdf(canvas, gapMm) {
+      const imgW = contentW;
+      const imgH = (canvas.height * imgW) / canvas.width;
+      const availFirst = maxY - curY;
+
+      if (imgH <= availFirst) {
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', marginX, curY, imgW, imgH, undefined, 'FAST');
+        curY += imgH + gapMm;
+        return;
+      }
+
+      const fullPageH = maxY - marginTop;
+      if (imgH <= fullPageH) {
+        if (curY > marginTop + 1) {
+          pdf.addPage();
+          curY = marginTop;
+        }
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', marginX, curY, imgW, imgH, undefined, 'FAST');
+        curY += imgH + gapMm;
+        return;
+      }
+
+      if (availFirst < 55 && curY > marginTop + 1) {
+        pdf.addPage();
+        curY = marginTop;
+      }
+      const pxPerMm = canvas.width / imgW;
+      let offsetY = 0;
+      while (offsetY < canvas.height) {
+        const availMm = maxY - curY;
+        const slicePxH = Math.max(100, Math.floor(availMm * pxPerMm));
+        const chunkH = Math.min(slicePxH, canvas.height - offsetY);
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = chunkH;
+        const ctx = sliceCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+        ctx.drawImage(canvas, 0, offsetY, canvas.width, chunkH, 0, 0, canvas.width, chunkH);
+        const drawMmH = chunkH / pxPerMm;
+        pdf.addImage(sliceCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', marginX, curY, imgW, drawMmH, undefined, 'FAST');
+        offsetY += chunkH;
+        if (offsetY < canvas.height) {
+          pdf.addPage();
+          curY = marginTop;
+        } else {
+          curY += drawMmH + gapMm;
+        }
+      }
+    }
+
+    const headWrap = document.createElement('div');
+    headWrap.id = 'printhead-clone';
+    const titleEl = document.createElement('p');
+    titleEl.className = 'ptitle';
+    titleEl.textContent = ($('printtitle') && $('printtitle').textContent) || 'ARAB 101 Study Hub — by Marawan Badawey';
+    const subEl = document.createElement('p');
+    subEl.className = 'psub';
+    subEl.textContent = ($('printsub') && $('printsub').textContent) || '';
+    headWrap.appendChild(titleEl);
+    if (subEl.textContent) headWrap.appendChild(subEl);
+    const headCanvas = await renderBlockToCanvas(headWrap);
+    addCanvasToPdf(headCanvas, 2);
+
+    const total = items.length;
+    for (let i = 0; i < total; i++) {
+      if (i === 0 || (i + 1) % 3 === 0 || i === total - 1) {
+        showPdfToast(`جاري تجهيز الـ PDF (${i + 1} / ${total})...`, 'loading', 0);
+      }
+      const clone = items[i].cloneNode(true);
+      clone.querySelectorAll('.more').forEach(m => m.classList.add('open'));
+      const c = await renderBlockToCanvas(clone);
+      addCanvasToPdf(c, 2);
+      if (i % 4 === 3) await new Promise(r => setTimeout(r, 0));
+    }
+
+    const totalPages = pdf.internal.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      pdf.setPage(p);
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(`ARAB 101 Study Hub — by Marawan Badawey   |   ${p} / ${totalPages}`, pageW / 2, pageH - 6, { align: 'center' });
+    }
+
+    const filename = buildPdfFilename();
+    try {
+      pdf.save(filename);
+    } catch (saveErr) {
+      const blobUrl = URL.createObjectURL(pdf.output('blob'));
+      window.open(blobUrl, '_blank');
+    }
+    showPdfToast(`تم تحميل ملف الـ PDF بنجاح (${totalPages} صفحة)!`, 'ok', 4000);
+  } catch (err) {
+    try {
+      showPdfToast('جاري فتح نافذة الطباعة لحفظ الملف PDF...', '', 3000);
+      setTimeout(() => {
+        try { window.print(); } catch (e) {}
+      }, 150);
+    } catch (e2) {
+      showPdfToast('تعذر إنشاء الـ PDF تلقائياً — افتح الموقع في Chrome أو Safari وجرب تاني.', 'err', 4500);
+    }
+  } finally {
+    if (stage && stage.parentNode) stage.remove();
+    pdfExportBusy = false;
+    pdfBtns.forEach((b, idx) => { b.disabled = false; b.textContent = oldTexts[idx]; });
+  }
+}
+
 document.addEventListener('click', function(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
@@ -1842,7 +2104,7 @@ document.addEventListener('click', function(e) {
   const act = btn.dataset.action;
   if (act === 'home') { goHome(); return; }
   if (act === 'open-sync') { openSyncModal(); return; }
-  if (act === 'pdf') { window.print(); return; }
+  if (act === 'pdf') { exportCurrentViewPDF(); return; }
   if (act === 'toggle-star3') { state.quizStarOnly = !state.quizStarOnly; render(); return; }
   if (act === 'toggle-unanswered') { state.unansweredOnly = !state.unansweredOnly; if (state.unansweredOnly) state.wrongOnly = false; render(); return; }
   if (act === 'toggle-wrong') { state.wrongOnly = !state.wrongOnly; if (state.wrongOnly) { state.flaggedOnly = false; state.unansweredOnly = false; } render(); return; }
@@ -2279,5 +2541,6 @@ document.addEventListener('keydown', e => {
   } catch (e) {}
 })();
 </script>
+<div id="pdf-toast" role="status" aria-live="polite"></div>
 </body>
 </html>
