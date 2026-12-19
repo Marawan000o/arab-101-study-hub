@@ -779,7 +779,40 @@ let state = {
   lastLec: null
 };
 
+if ('scrollRestoration' in history) {
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+}
+
 let savedScrollY = 0;
+
+function readHashRoute() {
+  try {
+    const h = (location.hash || '').replace(/^#/, '');
+    if (!h) return null;
+    const parts = h.split('/');
+    const v = parts[0];
+    if (!['home', 'hub', 'explain', 'quiz'].includes(v)) return null;
+    if (v === 'home') return { view: 'home', lecId: null, scrollY: 0 };
+    const id = parts[1] === 'all' ? 'all' : Number(parts[1]);
+    const validId = id === 'all' || (Number.isFinite(id) && LECTURES.some(l => l.id === id));
+    if (!validId) return null;
+    const sy = parts[2] ? Math.max(0, Number(parts[2]) || 0) : 0;
+    return { view: v, lecId: id, scrollY: sy };
+  } catch (e) { return null; }
+}
+
+function syncHashRoute(scrollYVal) {
+  try {
+    const sy = Math.max(0, Math.round(scrollYVal || 0));
+    const newHash = state.view === 'home'
+      ? '#home'
+      : `#${state.view}/${state.lecId}${sy > 0 ? '/' + sy : ''}`;
+    if (location.hash !== newHash) {
+      history.replaceState(null, '', newHash);
+    }
+  } catch (e) {}
+}
+
 try {
   const raw = localStorage.getItem(STORE_KEY);
   if (raw) {
@@ -810,9 +843,31 @@ try {
   }
 } catch (e) {}
 
+// Fallback / override from URL hash (works even in mobile in-app browsers!)
+const _hashRoute = readHashRoute();
+if (_hashRoute) {
+  state.view = _hashRoute.view;
+  state.lecId = _hashRoute.lecId;
+  if (_hashRoute.scrollY > 0 && savedScrollY === 0) savedScrollY = _hashRoute.scrollY;
+}
+
+function getScrollTop() {
+  return Math.round(window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0);
+}
+
+function restoreScrollPos(y) {
+  const target = Math.max(0, Math.round(y || 0));
+  if (!target) return;
+  window.scrollTo(0, target);
+  requestAnimationFrame(() => window.scrollTo(0, target));
+  setTimeout(() => window.scrollTo(0, target), 80);
+  setTimeout(() => window.scrollTo(0, target), 240);
+}
+
 function saveProgress() {
   try {
-    const curScroll = document.body.classList.contains('gate-locked') ? savedScrollY : Math.round(window.scrollY || 0);
+    const curScroll = document.body.classList.contains('gate-locked') ? savedScrollY : getScrollTop();
+    syncHashRoute(curScroll);
     localStorage.setItem(STORE_KEY, JSON.stringify({
       answers: state.answers,
       flags: state.flags,
@@ -1823,7 +1878,19 @@ window.addEventListener('scroll', function() {
     _scrollSaveTimer = setTimeout(saveProgress, 250);
   }
 }, { passive: true });
+window.addEventListener('touchend', function() {
+  if (!document.body.classList.contains('gate-locked')) {
+    clearTimeout(_scrollSaveTimer);
+    _scrollSaveTimer = setTimeout(saveProgress, 120);
+  }
+}, { passive: true });
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden' && !document.body.classList.contains('gate-locked')) saveProgress();
+});
 window.addEventListener('pagehide', function() {
+  if (!document.body.classList.contains('gate-locked')) saveProgress();
+});
+window.addEventListener('beforeunload', function() {
   if (!document.body.classList.contains('gate-locked')) saveProgress();
 });
 
@@ -1977,7 +2044,7 @@ document.addEventListener('keydown', e => {
       if (layout) layout.removeAttribute('inert');
       document.body.classList.remove('gate-locked');
       if (savedScrollY > 0) {
-        requestAnimationFrame(() => window.scrollTo({ top: savedScrollY, behavior: 'instant' }));
+        restoreScrollPos(savedScrollY);
       }
       gate.classList.add('gate-leaving');
       setTimeout(function() {
