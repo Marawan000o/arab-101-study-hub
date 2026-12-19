@@ -2136,6 +2136,7 @@ document.addEventListener('keydown', e => {
       document.removeEventListener('keydown', blockKeys, true);
       if (layout) layout.removeAttribute('inert');
       document.body.classList.remove('gate-locked');
+      if (typeof window.__recordSalawat === 'function') { try { window.__recordSalawat(); } catch (e) {} }
       if (savedScrollY > 0) {
         restoreScrollPos(savedScrollY);
       }
@@ -2147,19 +2148,38 @@ document.addEventListener('keydown', e => {
   });
 })();
 
-/* ---- Silent Live Presence (unique per browser/device across all tabs, zero UI impact) ---- */
+/* ---- Silent Live Presence + Unique Visitors + Accurate Daily Salawat Counter ---- */
 (function initSilentPresence() {
   try {
-    const DB = 'https://arab101-presence-default-rtdb.firebaseio.com/online';
+    const BASE = 'https://arab101-presence-default-rtdb.firebaseio.com';
     const DEV_KEY = 'arab101_dev_id';
     const TABS_KEY = 'arab101_tabs_v1';
     const HB_KEY = 'arab101_last_hb';
+    const VIS_KEY = 'arab101_vis_sent_v1';
+    const SAL_KEY = 'arab101_salawat_day_v1';
+
     let devId = localStorage.getItem(DEV_KEY);
     if (!devId || !/^[a-zA-Z0-9_-]{8,40}$/.test(devId)) {
       devId = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
       localStorage.setItem(DEV_KEY, devId);
     }
     const tabId = 't_' + Math.random().toString(36).slice(2, 10);
+
+    function getCairoDateStr() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Africa/Cairo',
+          year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date());
+        const y = parts.find(p => p.type === 'year').value;
+        const m = parts.find(p => p.type === 'month').value;
+        const d = parts.find(p => p.type === 'day').value;
+        return `${y}-${m}-${d}`;
+      } catch (e) {
+        const d = new Date(Date.now() + 2 * 3600000);
+        return d.toISOString().slice(0, 10);
+      }
+    }
 
     function readTabs() {
       try {
@@ -2181,6 +2201,43 @@ document.addEventListener('keydown', e => {
       } catch (e) {}
     }
 
+    function recordUniqueVisitor() {
+      try {
+        const now = Date.now();
+        const lastVis = Number(localStorage.getItem(VIS_KEY) || 0);
+        if (now - lastVis < 3600000) return;
+        localStorage.setItem(VIS_KEY, String(now));
+        fetch(BASE + '/visitors/' + encodeURIComponent(devId) + '.json', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ts: now }),
+          keepalive: true
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    window.__recordSalawat = function() {
+      try {
+        const day = getCairoDateStr();
+        const now = Date.now();
+        let rec = { day: day, c: 0 };
+        try {
+          const prev = JSON.parse(localStorage.getItem(SAL_KEY) || 'null');
+          if (prev && prev.day === day && typeof prev.c === 'number' && prev.c >= 0) {
+            rec = prev;
+          }
+        } catch (e) {}
+        rec.c = rec.c + 1;
+        localStorage.setItem(SAL_KEY, JSON.stringify(rec));
+        fetch(BASE + '/salawat_day/' + encodeURIComponent(day) + '/' + encodeURIComponent(devId) + '.json', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ts: now, c: rec.c }),
+          keepalive: true
+        }).catch(() => {});
+      } catch (e) {}
+    };
+
     function sendHeartbeat(force) {
       try {
         markTabAlive();
@@ -2188,7 +2245,7 @@ document.addEventListener('keydown', e => {
         const last = Number(localStorage.getItem(HB_KEY) || 0);
         if (!force && now - last < 20000) return;
         localStorage.setItem(HB_KEY, String(now));
-        fetch(DB + '/' + encodeURIComponent(devId) + '.json', {
+        fetch(BASE + '/online/' + encodeURIComponent(devId) + '.json', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ts: now }),
@@ -2204,7 +2261,7 @@ document.addEventListener('keydown', e => {
         localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
         if (Object.keys(tabs).length === 0) {
           localStorage.removeItem(HB_KEY);
-          fetch(DB + '/' + encodeURIComponent(devId) + '.json', {
+          fetch(BASE + '/online/' + encodeURIComponent(devId) + '.json', {
             method: 'DELETE',
             keepalive: true
           }).catch(() => {});
@@ -2212,6 +2269,7 @@ document.addEventListener('keydown', e => {
       } catch (e) {}
     }
 
+    recordUniqueVisitor();
     sendHeartbeat(true);
     setInterval(() => sendHeartbeat(false), 25000);
     document.addEventListener('visibilitychange', () => {
@@ -2220,7 +2278,6 @@ document.addEventListener('keydown', e => {
     window.addEventListener('pagehide', handleLeave);
   } catch (e) {}
 })();
-
 </script>
 </body>
 </html>
