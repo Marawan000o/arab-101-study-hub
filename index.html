@@ -779,6 +779,7 @@ let state = {
   lastLec: null
 };
 
+let savedScrollY = 0;
 try {
   const raw = localStorage.getItem(STORE_KEY);
   if (raw) {
@@ -788,17 +789,45 @@ try {
       state.flags = saved.flags || {};
       state.studied = saved.studied || {};
       state.lastLec = saved.lastLec || null;
+      if (['home', 'hub', 'explain', 'quiz'].includes(saved.view)) {
+        state.view = saved.view;
+      }
+      if (saved.lecId === 'all' || (typeof saved.lecId === 'number' && LECTURES.some(l => l.id === saved.lecId))) {
+        state.lecId = saved.lecId;
+      }
+      if (state.view !== 'home' && !state.lecId) {
+        state.view = 'home';
+      }
+      if (typeof saved.explainStarFilter === 'number') state.explainStarFilter = saved.explainStarFilter;
+      if (typeof saved.quizTopic === 'string') state.quizTopic = saved.quizTopic;
+      if (typeof saved.quizCat === 'string') state.quizCat = saved.quizCat;
+      if (typeof saved.quizStarOnly === 'boolean') state.quizStarOnly = saved.quizStarOnly;
+      if (typeof saved.wrongOnly === 'boolean') state.wrongOnly = saved.wrongOnly;
+      if (typeof saved.flaggedOnly === 'boolean') state.flaggedOnly = saved.flaggedOnly;
+      if (typeof saved.unansweredOnly === 'boolean') state.unansweredOnly = saved.unansweredOnly;
+      if (typeof saved.scrollY === 'number' && saved.scrollY > 0) savedScrollY = saved.scrollY;
     }
   }
 } catch (e) {}
 
 function saveProgress() {
   try {
+    const curScroll = document.body.classList.contains('gate-locked') ? savedScrollY : Math.round(window.scrollY || 0);
     localStorage.setItem(STORE_KEY, JSON.stringify({
       answers: state.answers,
       flags: state.flags,
       studied: state.studied,
-      lastLec: state.lastLec
+      lastLec: state.lastLec,
+      view: state.view,
+      lecId: state.lecId,
+      explainStarFilter: state.explainStarFilter,
+      quizTopic: state.quizTopic,
+      quizCat: state.quizCat,
+      quizStarOnly: state.quizStarOnly,
+      wrongOnly: state.wrongOnly,
+      flaggedOnly: state.flaggedOnly,
+      unansweredOnly: state.unansweredOnly,
+      scrollY: curScroll
     }));
   } catch (e) {}
 }
@@ -991,9 +1020,11 @@ function goHome() {
   state.view = 'home';
   state.lecId = null;
   state.shuffleArmed = false;
+  savedScrollY = 0;
   setBodyPanel(false);
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  saveProgress();
 }
 
 function openHub(lecId) {
@@ -1739,7 +1770,14 @@ document.addEventListener('keydown', function(e) {
   }
 });
 
+if (state.view === 'quiz') {
+  state.order = getPoolQuestions().map(q => q.id);
+}
+setBodyPanel(state.view === 'explain' || state.view === 'quiz');
 render();
+if (savedScrollY > 0) {
+  requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+}
 
 
 function updateBrandCount() {
@@ -1776,10 +1814,18 @@ document.addEventListener('input', function(e) {
   }
 });
 
+let _scrollSaveTimer = null;
 window.addEventListener('scroll', function() {
   const b = $('btt-btn');
   if (b) b.classList.toggle('show', window.scrollY > 450);
+  if (!document.body.classList.contains('gate-locked')) {
+    clearTimeout(_scrollSaveTimer);
+    _scrollSaveTimer = setTimeout(saveProgress, 250);
+  }
 }, { passive: true });
+window.addEventListener('pagehide', function() {
+  if (!document.body.classList.contains('gate-locked')) saveProgress();
+});
 
 window.addEventListener('resize', () => {
   if (window.innerWidth > 960) closeMobilePanel();
@@ -1930,6 +1976,9 @@ document.addEventListener('keydown', e => {
       document.removeEventListener('keydown', blockKeys, true);
       if (layout) layout.removeAttribute('inert');
       document.body.classList.remove('gate-locked');
+      if (savedScrollY > 0) {
+        requestAnimationFrame(() => window.scrollTo({ top: savedScrollY, behavior: 'instant' }));
+      }
       gate.classList.add('gate-leaving');
       setTimeout(function() {
         if (gate.parentNode) gate.parentNode.removeChild(gate);
