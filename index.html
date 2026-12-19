@@ -1937,6 +1937,81 @@ document.addEventListener('keydown', e => {
     }
   });
 })();
+
+/* ---- Silent Live Presence (unique per browser/device across all tabs, zero UI impact) ---- */
+(function initSilentPresence() {
+  try {
+    const DB = 'https://arab101-presence-default-rtdb.firebaseio.com/online';
+    const DEV_KEY = 'arab101_dev_id';
+    const TABS_KEY = 'arab101_tabs_v1';
+    const HB_KEY = 'arab101_last_hb';
+    let devId = localStorage.getItem(DEV_KEY);
+    if (!devId || !/^[a-zA-Z0-9_-]{8,40}$/.test(devId)) {
+      devId = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(DEV_KEY, devId);
+    }
+    const tabId = 't_' + Math.random().toString(36).slice(2, 10);
+
+    function readTabs() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(TABS_KEY) || '{}');
+        const now = Date.now();
+        const clean = {};
+        for (const k in raw) {
+          if (now - raw[k] < 50000) clean[k] = raw[k];
+        }
+        return clean;
+      } catch (e) { return {}; }
+    }
+
+    function markTabAlive() {
+      try {
+        const tabs = readTabs();
+        tabs[tabId] = Date.now();
+        localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+      } catch (e) {}
+    }
+
+    function sendHeartbeat(force) {
+      try {
+        markTabAlive();
+        const now = Date.now();
+        const last = Number(localStorage.getItem(HB_KEY) || 0);
+        if (!force && now - last < 20000) return;
+        localStorage.setItem(HB_KEY, String(now));
+        fetch(DB + '/' + encodeURIComponent(devId) + '.json', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ts: now }),
+          keepalive: true
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function handleLeave() {
+      try {
+        const tabs = readTabs();
+        delete tabs[tabId];
+        localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+        if (Object.keys(tabs).length === 0) {
+          localStorage.removeItem(HB_KEY);
+          fetch(DB + '/' + encodeURIComponent(devId) + '.json', {
+            method: 'DELETE',
+            keepalive: true
+          }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    sendHeartbeat(true);
+    setInterval(() => sendHeartbeat(false), 25000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') sendHeartbeat(false);
+    });
+    window.addEventListener('pagehide', handleLeave);
+  } catch (e) {}
+})();
+
 </script>
 </body>
 </html>
