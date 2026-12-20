@@ -1126,6 +1126,9 @@ const _hashRoute = readHashRoute();
 if (_hashRoute) {
   state.view = _hashRoute.view;
   state.lecId = _hashRoute.lecId;
+  if (_hashRoute.feNum === 1 || _hashRoute.feNum === 2) state.feNum = _hashRoute.feNum;
+  else if (_hashRoute.lecId === 'final_study_2') state.feNum = 2;
+  else if (_hashRoute.lecId === 'final_study') state.feNum = 1;
   if (_hashRoute.scrollY > 0 && savedScrollY === 0) savedScrollY = _hashRoute.scrollY;
 }
 
@@ -1458,6 +1461,8 @@ function openQuiz(lecId, preTopic, scrollQid) {
   stopFinalTimer();
   state.view = 'quiz';
   state.lecId = lecId;
+  if (lecId === 'final_study_2') state.feNum = 2;
+  else if (lecId === 'final_study') state.feNum = 1;
   if (lecId !== 'all' && lecId !== 'quizzes' && lecId !== 'final_study' && lecId !== 'final_study_2') state.lastLec = lecId;
   state.quizTopic = preTopic || 'all';
   state.quizCat = 'all';
@@ -1927,6 +1932,12 @@ function renderQuiz() {
   if (!isAll && !isQuizzes && !isFinalStudy && state.quizTopic !== 'all' && !activeBuckets && !pool.some(q => q.topic === state.quizTopic)) {
     state.quizTopic = 'all';
   }
+  if (isFinalStudy && state.quizTopic !== 'all') {
+    const validFeTopics = isFinalStudy2
+      ? ['level_120_trap', 'dr_deep_pattern', 'cross_topic', '__tf__']
+      : ['real_quiz', 'starred_lec', 'dr_pattern', '__tf__'];
+    if (!validFeTopics.includes(state.quizTopic)) state.quizTopic = 'all';
+  }
   const topicValues = isFinalStudy2
     ? [
         { val: 'level_120_trap', label: '🔥 فخ متقدّم (' + pool.filter(q => q.feOrigin === 'level_120_trap').length + ')' },
@@ -1984,7 +1995,7 @@ function renderQuiz() {
         <article class="card ${answered ? (isOk ? 'answered-ok' : 'answered-bad') : ''}" id="qcard_${q.id}" data-qid="${q.id}">
           <div class="qmeta">
             ${isQuizzes ? `<span class="topic" style="background:#b45309;color:#fff;border-color:#b45309">${esc(q.quizTag)}</span><span class="topic" style="background:var(--navy);color:#fff;border-color:var(--navy)">${esc(q.lecCode)}</span>` : ''}
-            ${isFinalStudy ? `<span class="topic" style="background:${q.feOrigin==='real_quiz'?'#b45309':(q.feOrigin==='dr_pattern'?'#6d28d9':'#0f766e')};color:#fff;border-color:transparent">${esc(q.feTag)}</span><span class="topic" style="background:var(--navy);color:#fff;border-color:var(--navy)">${esc(q.lecCode)}</span>` : ''}
+            ${isFinalStudy ? `<span class="topic" style="background:${q.feOrigin==='level_120_trap'?'#b91c1c':(q.feOrigin==='real_quiz'?'#b45309':((q.feOrigin==='dr_pattern'||q.feOrigin==='dr_deep_pattern')?'#6d28d9':'#0f766e'))};color:#fff;border-color:transparent">${esc(q.feTag)}</span><span class="topic" style="background:var(--navy);color:#fff;border-color:var(--navy)">${esc(q.lecCode)}</span>` : ''}
             ${isAll ? `<span class="topic" style="background:var(--navy);color:#fff;border-color:var(--navy)">${esc(q.lecCode)}</span>` : ''}
             <span class="topic">${esc(q.topic)}</span>
             ${catLabel(q.cat)}
@@ -2075,13 +2086,13 @@ function renderQuiz() {
   html += renderLecFooterNav(state.lecId, 'quiz');
   $('app').innerHTML = html;
 
-  $('paneltitle').textContent = isFinalStudy ? '🎓 فاينل — تصحيح فوري' : (isQuizzes ? '🎛 قسم الكويزات' : (isAll ? '🎛 المراجعة الشاملة' : `🎛 لوحة ${lec.code}`));
+  $('paneltitle').textContent = isFinalStudy2 ? '🔥 تجريبي ٢ — تصحيح فوري' : (isFinalStudy1 ? '🎓 تجريبي ١ — تصحيح فوري' : (isQuizzes ? '🎛 قسم الكويزات' : (isAll ? '🎛 المراجعة الشاملة' : `🎛 لوحة ${lec.code}`)));
   $('score').textContent = `صح: ${okCount} · غلط: ${badCount} · لسه: ${leftCount}`;
 
   $('panelbody').innerHTML = `
     <div class="panel-nav-row">
       ${!isSpecial ? `<button type="button" data-open-hub="${lec.id}">⬅ اختيار الوضع</button>` : ''}
-      ${isFinalStudy ? `<button type="button" data-action="open-final-setup">⇄ تبديل المود</button>` : ''}
+      ${isFinalStudy ? `<button type="button" data-action="${isFinalStudy2 ? 'open-final-setup-2' : 'open-final-setup'}">⇄ تبديل المود</button>` : ''}
       <button type="button" class="${(isSpecial && !isFinalStudy) ? 'full' : ''}" data-action="home">🏠 المحاضرات</button>
       ${!isSpecial ? `<button type="button" class="full green-switch" data-open-explain="${lec.id}">📖 افتح شرح ${esc(lec.code)}</button>` : ''}
     </div>
@@ -2118,10 +2129,6 @@ function renderQuiz() {
 
 
 let feTimerInterval = null;
-
-function stopFinalTimer() {
-  if (feTimerInterval) { clearInterval(feTimerInterval); feTimerInterval = null; }
-}
 
 function getFeNum() { return state.feNum === 2 ? 2 : 1; }
 function getFeBank(num) { return (num || getFeNum()) === 2 ? FINAL_EXAM_2_BANK : FINAL_EXAM_BANK; }
@@ -2461,7 +2468,7 @@ function renderFinalExam() {
     html += `<div class="filterempty show">مافيش أسئلة في الفلتر ده دلوقتي.<br><button type="button" style="margin-top:12px" data-fe-filter="all">اعرض كل الـ 75 سؤال</button></div>`;
   } else {
     visible.forEach(q => {
-      const qNum = Number(q.id.replace('fe_', ''));
+      const qNum = Number(q.id.replace(/^fe2?_/, '')) || (bank.indexOf(q) + 1);
       const picked = ansMap[q.id];
       const answered = picked !== undefined;
       const isOk = isSub && picked === q.ans;
@@ -2473,7 +2480,7 @@ function renderFinalExam() {
       html += `
         <article class="card ${cardCls}" id="qcard_${q.id}" data-qid="${q.id}">
           <div class="qmeta">
-            ${isSub ? `<span class="topic" style="background:${q.feOrigin==='real_quiz'?'#b45309':(q.feOrigin==='dr_pattern'?'#6d28d9':'#0f766e')};color:#fff;border-color:transparent">${esc(q.feTag)}</span><span class="topic" style="background:var(--navy);color:#fff;border-color:var(--navy)">${esc(q.lecCode)}</span>` : `<span class="topic">${q.type === 'tf' ? 'صح أم خطأ' : 'اختيار من متعدد'}</span>`}
+            ${isSub ? `<span class="topic" style="background:${q.feOrigin==='level_120_trap'?'#b91c1c':(q.feOrigin==='real_quiz'?'#b45309':((q.feOrigin==='dr_pattern'||q.feOrigin==='dr_deep_pattern')?'#6d28d9':'#0f766e'))};color:#fff;border-color:transparent">${esc(q.feTag)}</span><span class="topic" style="background:var(--navy);color:#fff;border-color:var(--navy)">${esc(q.lecCode)}</span>` : `<span class="topic">${q.type === 'tf' ? 'صح أم خطأ' : 'اختيار من متعدد'}</span>`}
             ${isSub ? `<span class="topic">${esc(q.topic)}</span>` : ''}
             <button type="button" class="flagbtn ${isFlagged ? 'on' : ''}" data-fe-flag="${q.id}">${isFlagged ? '🚩 معلّم للمراجعة' : '🚩 للمراجعة'}</button>
           </div>
@@ -2547,7 +2554,7 @@ function renderFinalExam() {
 
   $('app').innerHTML = html;
 
-  $('paneltitle').textContent = isSub ? '🏆 نتيجة الفاينل التجريبي' : '⏱ امتحان الفاينل (75 سؤال)';
+  $('paneltitle').textContent = isSub ? (is2 ? '🏆 نتيجة التجريبي ٢' : '🏆 نتيجة التجريبي ١') : (is2 ? '🔥 تجريبي ٢ (75 سؤال)' : '⏱ تجريبي ١ (75 سؤال)');
   $('score').textContent = isSub
     ? `الدرجة: ${okCount}/${bank.length} (${Math.round((okCount / bank.length) * 100)}%)`
     : `المُجاب: ${ansCount}/${bank.length} · ⏱ ${fmtClock(getFinalRemainingSec())}`;
