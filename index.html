@@ -824,11 +824,12 @@ label.opt.correct{font-weight:800}
 .hwcard.finalcard .hwcode{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff}
 .hwcard.finalcard .hwbadge{background:#ede9fe;color:#5b21b6;border-color:#c4b5fd}
 .hwcard.finalcard .hwprog i{background:linear-gradient(90deg,#4f46e5,#7c3aed)}
-.hwcard.finalcard2{grid-column:1/-1;background:linear-gradient(135deg,#fff1f2 0%,#fff7ed 55%,#fefce8 100%);border:2px solid #f43f5e;box-shadow:0 8px 24px rgba(225,29,72,.12)}
-.hwcard.finalcard2:hover{border-color:#be123c;box-shadow:0 12px 28px rgba(225,29,72,.22)}
-.hwcard.finalcard2 .hwcode{background:linear-gradient(135deg,#be123c,#ea580c);color:#fff}
-.hwcard.finalcard2 .hwbadge{background:#ffe4e6;color:#9f1239;border-color:#fda4af}
-.hwcard.finalcard2 .hwprog i{background:linear-gradient(90deg,#e11d48,#ea580c)}
+.hwcard.finalcard2{grid-column:1/-1;background:linear-gradient(135deg,#ecfdf5 0%,#f0fdfa 55%,#eff6ff 100%);border:2px solid #14b8a6;box-shadow:0 8px 24px rgba(13,148,136,.12)}
+.hwcard.finalcard2:hover{border-color:#0f766e;box-shadow:0 12px 28px rgba(13,148,136,.22)}
+.hwcard.finalcard2 .hwcode{background:linear-gradient(135deg,#0f766e,#0284c7);color:#fff}
+.hwcard.finalcard2 .hwbadge{background:#ccfbf1;color:#115e59;border-color:#5eead4}
+.hwcard.finalcard2 .hwprog i{background:linear-gradient(90deg,#0d9488,#0284c7)}
+.fe-setup-hero.fe2-hero{background:linear-gradient(135deg,#0f172a 0%,#134e4a 55%,#0f766e 100%);box-shadow:0 12px 30px rgba(15,118,110,.24)}
 
 .fe-setup-hero{background:linear-gradient(135deg,#1e1b4b 0%,#312e81 55%,#4c1d95 100%);color:#fff;border-radius:20px;padding:24px 26px;margin-bottom:18px;box-shadow:0 12px 30px rgba(49,46,129,.22)}
 .fe-setup-hero .fe-eyebrow{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:4px 12px;border-radius:999px;font-size:12.5px;font-weight:700;margin-bottom:10px}
@@ -2249,10 +2250,10 @@ function renderFinalSetup() {
   });
 
   const feAns = Object.keys(fe.answers || {}).length;
-  let resumeBanner = '';
+  let resumeHtml = '';
   if (fe.active && !fe.submitted) {
     const rem = getFinalRemainingSec();
-    resumeBanner = `
+    resumeHtml = `
       <div class="fe-resume-banner">
         <div class="fe-rb-txt">⏱ عندك امتحان ${is2 ? 'تجريبي ٢' : 'فاينل'} شغال حاليًا — جاوبت ${feAns}/${bank.length} سؤال · المتبقي ${fmtClock(rem)}</div>
         <div class="fe-rb-btns">
@@ -2264,7 +2265,7 @@ function renderFinalSetup() {
     let ok = 0;
     bank.forEach(q => { if (fe.answers && fe.answers[q.id] === q.ans) ok++; });
     const pct = Math.round((ok / bank.length) * 100);
-    resumeBanner = `
+    resumeHtml = `
       <div class="fe-resume-banner" style="background:#eef2ff;border-color:#6366f1">
         <div class="fe-rb-txt" style="color:#312e81">🏆 آخر محاولة في مود الامتحان (${is2 ? 'التجريبي ٢' : 'التجريبي ١'}): جبت <b>${ok}/${bank.length} (${pct}%)</b></div>
         <div class="fe-rb-btns">
@@ -2274,59 +2275,68 @@ function renderFinalSetup() {
       </div>`;
   }
 
+  let heroIntro = '';
   let specsHtml = '';
+  let studyFiltersDesc = '';
   if (is2) {
     const trapCount = bank.filter(q => q.feOrigin === 'level_120_trap').length;
     const drDeepCount = bank.filter(q => q.feOrigin === 'dr_deep_pattern').length;
     const crossCount = bank.filter(q => q.feOrigin === 'cross_topic').length;
+    heroIntro = `75 سؤال جديد تمامًا بلا تكرار مع التجريبي ١، مبنية 100% داخل المحاضرات العشر بمستوى أصعب 20%: تضم <b>${trapCount} فخ متقدّم (120%)</b> + <b>${drDeepCount} سؤال بنمط د. رنا العميق</b> + <b>${crossCount} سؤال ربط موضوعات</b> لتدريبك على أسئلة التميّز في الفاينل.`;
     specsHtml = `
       <span class="fe-spec">📝 ${bank.length} سؤال جديد بالكامل</span>
-      <span class="fe-spec">🔥 ${trapCount} فخ متقدّم 120%</span>
-      <span class="fe-spec">🎯 ${drDeepCount} نمط د. رنا العميق</span>
-      <span class="fe-spec">🔗 ${crossCount} سؤال ربط موضوعات</span>
-      <span class="fe-spec">⚖️ ${mcqCount} اختياري + ${tfCount} صح وغلط</span>`;
+      <span class="fe-spec">🔘 ${mcqCount} اختيار من متعدد</span>
+      <span class="fe-spec">✓✗ ${tfCount} صح وغلط</span>
+      <span class="fe-spec">📚 يغطي المحاضرات 1 إلى 10</span>
+      <span class="fe-spec">📄 يدعم تصدير PDF مباشر</span>`;
+    studyFiltersDesc = 'فلاتر سريعة (أفخاخ 120% / نمط د. رنا العميق / ربط موضوعات / صح وغلط).';
   } else {
     const realCount = bank.filter(q => q.feOrigin === 'real_quiz').length;
     const starCount = bank.filter(q => q.feOrigin === 'starred_lec').length;
     const drCount = bank.filter(q => q.feOrigin === 'dr_pattern').length;
+    heroIntro = `امتحان متكامل مبني على مواصفات فاينل د. رنا: يضم <b>كل أسئلة الكويزات الحقيقية (${realCount} سؤال)</b> + <b>أهم أسئلة ومواضع المحاضرات المنجّمة (${starCount} سؤال)</b> + <b>أسئلة متوقعة بنفس عقلية وفخاخ الدكتورة (${drCount} سؤال)</b> موزعة على المحاضرات العشرة بالكامل.`;
     specsHtml = `
       <span class="fe-spec">📝 ${bank.length} سؤال كامل</span>
-      <span class="fe-spec">🎯 ${realCount} سؤال كويز حقيقي</span>
-      <span class="fe-spec">⭐ ${starCount} موضع امتحان (★★/★★★)</span>
-      <span class="fe-spec">🧠 ${drCount} سؤال بنمط د. رنا</span>
-      <span class="fe-spec">⚖️ ${mcqCount} اختياري + ${tfCount} صح وغلط</span>`;
+      <span class="fe-spec">🔘 ${mcqCount} اختيار من متعدد</span>
+      <span class="fe-spec">✓✗ ${tfCount} صح وغلط</span>
+      <span class="fe-spec">📚 يغطي المحاضرات 1 إلى 10</span>
+      <span class="fe-spec">📄 يدعم تصدير PDF مباشر</span>`;
+    studyFiltersDesc = 'فلاتر سريعة (كويزات حقيقية / مواضع امتحان / نمط د. رنا / صح وغلط).';
   }
 
   $('app').innerHTML = `
-    <div class="fe-hero" style="${is2 ? 'background:linear-gradient(135deg,#7f1d1d 0%,#b91c1c 50%,#c2410c 100%)' : ''}">
-      <div class="fe-kicker">${is2 ? 'ARAB 101 · الامتحان التجريبي ٢ — مستوى متقدّم 120% 🔥' : 'ARAB 101 · محاكاة امتحان الفاينل التجريبي ١'}</div>
-      <h1>${is2 ? 'امتحان الفاينل التجريبي ٢ (75 سؤال — مستوى 120%)' : 'امتحان الفاينل التجريبي الشامل (75 سؤال)'}</h1>
-      <p>${is2 ? '75 سؤال جديد تمامًا بلا تكرار مع التجريبي ١، مبنية 100% داخل المحاضرات العشر ولكن بمستوى أصعب 20% لتدريبك على أسئلة التميّز وربط القواعد وأدق أفخاخ د. رنا. اختر طريقتك قبل البدء:' : 'مصمّم بمواصفات امتحان الفاينل الحقيقي: يشمل كل أسئلة كويز 1 و2 + أهم الأسئلة المنجّمة من المحاضرات والريكوردات + أسئلة متوقعة بعقلية د. رنا. اختر طريقتك قبل البدء:'}</p>
+    <div style="margin-bottom:14px">
+      <button type="button" class="backbtn" data-action="home">⬅ الرجوع لكل المحاضرات</button>
+    </div>
+    <div class="fe-setup-hero ${is2 ? 'fe2-hero' : ''}">
+      <div class="fe-eyebrow">${is2 ? '🎯 محاكاة الفاينل المتقدّمة — الامتحان التجريبي ٢ (مستوى 120%)' : '🎓 محاكاة امتحان الفاينل — عربي 101 (الإثنين 21 ديسمبر)'}</div>
+      <h1>${is2 ? 'امتحان الفاينل التجريبي ٢ — 75 سؤال (مستوى 120%)' : 'امتحان الفاينل التجريبي الشامل — 75 سؤال'}</h1>
+      <p>${heroIntro}</p>
       <div class="fe-specs">${specsHtml}</div>
     </div>
-    ${resumeBanner}
-    <div class="fe-mode-grid">
+    ${resumeHtml}
+    <div class="fe-modes-grid">
       <div class="fe-mode-card exam-mode">
         <div>
           <div class="fe-mode-ico">⏱</div>
-          <h2 class="fe-mode-title">مود الامتحان الحقيقي (محاكاة كاملة)</h2>
-          <p class="fe-mode-desc">عيش تجربة لجنة الفاينل الحقيقية لمدة ساعتين بدون ما تشوف الإجابات غير بعد التسليم.</p>
+          <h2 class="fe-mode-title">مود الامتحان الحقيقي (ساعتين)</h2>
+          <p class="fe-mode-desc">جرّب جو اللجنة الحقيقي قبل يوم الاثنين واعرف مستواك الفعلي في كل محاضرة.</p>
           <ul class="fe-mode-list">
-            <li>تايمر عدّ تنازلي <b>ساعتين (02:00:00)</b> ثابت أعلى الشاشة.</li>
-            <li>مفيش تصحيح ولا تلميحات أثناء الحل — تقدر تغيّر إجابتك وتعلّم 🚩 للمراجعة.</li>
-            <li>بعد التسليم: درجتك من 75 + النسبة + تحليل مستواك في كل محاضرة + شرح «الصح صح ليه والغلط غلط ليه».</li>
+            <li>مؤقت تنازلي <b>ساعتين (02:00:00)</b> محفوظ تلقائيًا حتى مع الريفريش.</li>
+            <li>الأسئلة بدون كشف الإجابة أثناء الحل — تقدر تغير إجابتك وتعلّم 🚩 أي سؤال.</li>
+            <li>بعد التسليم: <b>درجتك من ${bank.length} + التقدير + تحليل أدائك في كل محاضرة (1–10)</b> + شرح كامل لكل سؤال.</li>
           </ul>
         </div>
-        <button type="button" class="fe-mode-btn" data-action="${(fe.active && !fe.submitted) ? 'fe-resume' : 'fe-start-fresh'}">${(fe.active && !fe.submitted) ? '⏱ استكمال الامتحان الجاري' : '⏱ ابدأ مود الامتحان الآن'}</button>
+        <button type="button" class="fe-mode-btn" data-action="${(fe.active && !fe.submitted) ? 'fe-resume' : 'fe-start-fresh'}">${(fe.active && !fe.submitted) ? '⏱ استكمال الامتحان الحقيقي' : '⏱ ابدأ الامتحان الحقيقي (ساعتين)'}</button>
       </div>
       <div class="fe-mode-card study-mode">
         <div>
           <div class="fe-mode-ico">⚡</div>
           <h2 class="fe-mode-title">مود المذاكرة والتصحيح الفوري</h2>
-          <p class="fe-mode-desc">حلّ نفس الـ 75 سؤال براحتك مع تصحيح فوري وشرح مفصل بعد كل سؤال. ${studyAns ? `(حلّيت ${studyAns}/75 · ✓ ${studyOk})` : ''}</p>
+          <p class="fe-mode-desc">حلّ نفس الـ ${bank.length} سؤال براحتك مع تصحيح فوري وشرح مفصل بعد كل سؤال. ${studyAns ? `(حلّيت ${studyAns}/${bank.length} · ✓ ${studyOk})` : ''}</p>
           <ul class="fe-mode-list">
             <li>تصحيح فوري + شرح ليه الصح صح وليه كل اختيار تاني غلط + تلميح 💡.</li>
-            <li>${is2 ? 'فلاتر سريعة (فخ متقدّم 🔥 / نمط د. رنا 120% 🎯 / ربط موضوعات 🔗 / صح وغلط).' : 'فلاتر سريعة (كويزات حقيقية / مواضع امتحان / نمط د. رنا / صح وغلط).'}</li>
+            <li>${studyFiltersDesc}</li>
             <li>كل مميزات الموقع: المعلّمة 🚩 + غلطاتي + Shuffle 🔀 + تصدير PDF 📄.</li>
           </ul>
         </div>
